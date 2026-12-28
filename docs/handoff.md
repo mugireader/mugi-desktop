@@ -38,7 +38,7 @@ Real runs (offscreen, software scene graph, libmpv decoding in software): `tools
 
 ## Not done or not verified
 
-1. **OpenGL path on a real display.** `MpvVideo` (QQuickFramebufferObject) compiles and follows the documented render API, but it was not run: all screenshots use the software path, because the agent must not open windows on the owner's desktop. First thing to try: `mugi <file>` on the desktop, check `Settings > Decoding with: vaapi` and that no frames drop on a 1080p HEVC episode (NFR, ADR-0002).
+1. **OpenGL path.** `MpvVideo` was run twice on the owner's Wayland session (a short window with `--screenshot`, about 10 s each): it renders the video, subtitles and popup, and mpv loaded the `vaapi` hwdec driver on the Intel GPU. Not measured: dropped frames on a 1080p HEVC episode with VAAPI, and `Settings > Decoding with:` on a real episode. Do that by hand (NFR, ADR-0002).
 2. **Portal file chooser** was not exercised against a running portal (`PortalFilePicker`); the Qt Quick Dialogs fallback is wired but also untested interactively.
 3. **Package installed?** Not installed. Run `sudo pacman -U pkgbuild/mugi-0.1.0-1-x86_64.pkg.tar.zst`.
 4. Debian/Ubuntu and Fedora build lines in the README are not verified.
