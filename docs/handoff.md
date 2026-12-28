@@ -23,7 +23,7 @@ python3 tools/bundle/fetch_dictionaries.py     # optional: real Jitendex and CC-
 bin/build && bin/test
 ```
 
-Last run: 107 Qt Test cases (29 core, 7 Matroska, 15 popup, 11 dictionary, 15 session, 11 app, 20 QML harness), all passing, including the real CC-CEDICT import and lookup under 150 ms (NFR-01) and the real Jitendex gloss flattening.
+Last run: 107 Qt Test cases (29 core, 7 Matroska, 15 popup, 10 dictionary, 15 session, 11 app, 20 QML harness), all passing, including the real CC-CEDICT import and lookup under 150 ms (NFR-01) and the real Jitendex gloss flattening.
 
 Real runs (offscreen, software scene graph, libmpv decoding in software): `tools/fixtures/out/cues.mkv` and a 1080p HEVC 10-bit episode of The Bad Kids (E09, taken read-only from the trash folder because `~/Downloads/drama` did not exist) with Chinese popups and tone colors. Screenshots: `docs/screenshots/`.
 
