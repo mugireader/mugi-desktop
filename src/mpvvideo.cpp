@@ -9,6 +9,7 @@
 #include <QImage>
 #include <QOpenGLContext>
 #include <QOpenGLFramebufferObject>
+#include <QPointer>
 #include <QSGSimpleTextureNode>
 #include <QQuickOpenGLUtils>
 #include <QQuickWindow>
@@ -25,7 +26,7 @@ void *getProcAddress(void *, const char *name) {
 
 class Renderer : public QQuickFramebufferObject::Renderer {
 public:
-    explicit Renderer(MpvPlayer *player, QQuickWindow *window) : m_player(player), m_window(window) {}
+    Renderer(MpvPlayer *player, QQuickFramebufferObject *item) : m_player(player), m_item(item) {}
     ~Renderer() override {
         if (m_ctx) {
             if (m_player) m_player->attachRenderContext(nullptr);
@@ -51,9 +52,11 @@ public:
                 m_ctx = nullptr;
             } else {
                 m_player->attachRenderContext(m_ctx);
+                // A QQuickFramebufferObject only calls render() after the item itself is updated;
+                // window->update() alone never draws a frame, which stalls mpv's video and audio.
                 mpv_render_context_set_update_callback(m_ctx, [](void *p) {
-                    QMetaObject::invokeMethod(static_cast<Renderer *>(p)->m_window, [w = static_cast<Renderer *>(p)->m_window] { w->update(); },
-                                              Qt::QueuedConnection);
+                    QPointer<QQuickFramebufferObject> item = static_cast<Renderer *>(p)->m_item;
+                    QMetaObject::invokeMethod(item, [item] { if (item) item->update(); }, Qt::QueuedConnection);
                 }, this);
             }
         }
@@ -71,13 +74,10 @@ public:
         QQuickOpenGLUtils::resetOpenGLState();
     }
 
-    void synchronize(QQuickFramebufferObject *item) override {
-        m_window = item->window();
-    }
 
 private:
     MpvPlayer *m_player;
-    QQuickWindow *m_window;
+    QPointer<QQuickFramebufferObject> m_item;
     mpv_render_context *m_ctx = nullptr;
 };
 }
@@ -86,7 +86,7 @@ MpvVideo::MpvVideo(QQuickItem *parent) : QQuickFramebufferObject(parent) {}
 
 MpvPlayer *MpvVideo::mpv() const { return qobject_cast<MpvPlayer *>(m_player); }
 
-QQuickFramebufferObject::Renderer *MpvVideo::createRenderer() const { return new ::Renderer(mpv(), window()); }
+QQuickFramebufferObject::Renderer *MpvVideo::createRenderer() const { return new ::Renderer(mpv(), const_cast<MpvVideo *>(this)); }
 
 void MpvVideo::setPlayer(QObject *p) {
     if (m_player == p) return;
