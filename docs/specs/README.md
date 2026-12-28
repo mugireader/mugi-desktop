@@ -1,0 +1,26 @@
+# Specs (spec-driven development)
+
+Each feature lives in `docs/specs/NNN-short-name/` and moves through three files, in order. A file isn't started until the one before it is approved.
+
+| File | Answers | Contains | Approved when |
+| --- | --- | --- | --- |
+| `requirements.md` | What and why | Business rules (BR), functional (FR) and non-functional (NFR) requirements, constraints (C), assumptions (A), open questions (OQ), acceptance criteria | No blocking OQ left; every FR has acceptance criteria |
+| `design.md` | How | Architecture, data model, interfaces, UI flows, test seams, decision records (ADR) | Every FR/NFR maps to a design element |
+| `plan.md` | In what order | Tasks with IDs, dependencies, done-criteria, mapped to requirement IDs | Every task traces to ≥1 requirement |
+
+## Conventions
+
+- **IDs are permanent.** Never renumber. A dropped requirement is marked `~~FR-12~~ (dropped: reason)`.
+- **Traceability:** design sections and plan tasks cite the requirement IDs they satisfy. Tests name the FR they verify.
+- **Priority (MoSCoW):** `M` must, `S` should, `C` could, `W` won't (this time).
+- **Language:** specs, code and IDs in English.
+- A default the user hasn't confirmed is marked `(default, confirm)`.
+
+## Index
+
+| # | Feature | Status |
+| --- | --- | --- |
+| 001 | [Player with subtitle scanning (desktop)](001-player-and-scanning/requirements.md) | requirements, [design](001-player-and-scanning/design.md) and [plan](001-player-and-scanning/plan.md) approved by delegation 2026-12-27 |
+| 002 | Word navigation with `b`/`n` (Zhongwen style) | planned, see `../roadmap.md` |
+
+Dropped or deferred items are recorded with a date in the changelog of the spec that owns them.

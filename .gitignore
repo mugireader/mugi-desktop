@@ -1,0 +1,32 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+
+# build
+/build/
+/pkgbuild/pkg/
+/pkgbuild/src/
+*.pkg.tar.*
+*.o
+moc_*
+qrc_*
+.qmake.stash
+.qtcreator/
+.idea/
+.vscode/
+
+# local scratch
+.scratch/
+.DS_Store
+
+# generated test fixtures (rebuild with tools/fixtures/build_fixtures.py)
+tools/fixtures/out/*
+!tools/fixtures/out/.gitkeep
+
+# dictionary zips and media are never committed
+tools/bundle/out/
+*.zip
+!tools/fixtures/*.zip
