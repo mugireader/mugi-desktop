@@ -1,0 +1,9 @@
+Mugi Desktop is GPL-3.0-or-later (see LICENSE).
+
+Third-party material:
+
+- hoshidicts (third_party/hoshidicts): GPL-3.0, Manhhao and HuangAntimony.
+- Build scripts, Theme, Translator and the portal file picker follow the Omarchy app templates
+  (Omacut, Monologue): MIT, Copyright (c) David Heinemeier Hansson.
+- Space Grotesk and JetBrains Mono: SIL Open Font License 1.1 (docs/licenses/).
+- Cue index, subtitle parsers and the Matroska reader are ported from mugi-reader (GPL-3.0-or-later).
