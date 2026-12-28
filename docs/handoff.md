@@ -1,6 +1,6 @@
 # Handoff
 
-State on 2026-12-28. Read `CLAUDE.md` first, then this file. Spec 001 (`docs/specs/001-player-and-scanning/`) is built; the test suite is green.
+State on 2026-12-28. Read `CLAUDE.md` first, then this file. Spec 001 (`docs/specs/001-player-and-scanning/`) is built, and spec 002 (`docs/specs/002-timing-target/`, `Tab` picks the line that `z`/`Z` and the align keys adjust) is built on top of it; the test suite is green.
 
 ## What exists
 
@@ -23,12 +23,13 @@ python3 tools/bundle/fetch_dictionaries.py     # optional: real Jitendex and CC-
 bin/build && bin/test
 ```
 
-Last run: 107 Qt Test cases (29 core, 7 Matroska, 15 popup, 10 dictionary, 15 session, 11 app, 20 QML harness), all passing, including the real CC-CEDICT import and lookup under 150 ms (NFR-01) and the real Jitendex gloss flattening.
+Last run: 123 Qt Test cases (29 core, 7 Matroska, 15 popup, 10 dictionary, 27 session, 11 app, 24 QML harness), all passing, including the real CC-CEDICT import and lookup under 150 ms (NFR-01) and the real Jitendex gloss flattening.
 
 Real runs (offscreen, software scene graph, libmpv decoding in software): `tools/fixtures/out/cues.mkv` and a 1080p HEVC 10-bit episode of The Bad Kids (E09, taken read-only from the trash folder because `~/Downloads/drama` did not exist) with Chinese popups and tone colors. Screenshots: `docs/screenshots/`.
 
 ## Gotchas
 
+- Timing target (spec 002): `Session::m_timingKey` is a track key; `timingKey()` falls back to the scanned key when that track is no longer on either line. Cue navigation and scanning never use it. In `CueText.qml` the geometry `TextEdit` is `enabled: false` so it does not swallow the click meant for the cue's `TapHandler`; `Main.qml` skips the pause tap when the tap lands on a cue.
 - libmpv needs `setlocale(LC_NUMERIC, "C")` (done in `main.cpp`) and a render context before the first `loadfile` (`MpvPlayer` waits for it).
 - Qt `Text` has no `positionToRectangle`; `CueText.qml` overlays a transparent `TextEdit` for geometry. Keep both in sync (no `lineHeight`).
 - A `QQuickPaintedItem` drew nothing on the software scene graph; `MpvVideoSw` is a texture node.

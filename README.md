@@ -14,7 +14,7 @@ Part of the **milk** organization (tools for language learning). GPL-3.0-or-late
 - **Compact popup** in the style of Zhongwen: headword (Japanese with furigana; Chinese as simplified and traditional, with pinyin colored by tone), then the glosses on one line joined by ` ◆ `, at most 6. Standard and Pleco tone palettes, optional pure-black background. Drawn natively in Qt Quick, no web engine.
 - **Two subtitle lines.** The scanned line at the bottom, a second track (English by default) at the top, like a dual-subs script. `Ctrl+T` swaps them. A second line in Japanese or Chinese is scannable too.
 - **Real cue navigation.** `Ctrl+←/→` jumps to the previous or next line, also on subtitle tracks embedded in MKV that mpv's own `sub-seek` cannot see, because the app reads them itself.
-- **Timing fixes from the keyboard.** Align the timing to the previous or next line, or nudge ±100 ms. Offsets are remembered per video and per track.
+- **Timing fixes from the keyboard.** Align the timing to the previous or next line, or nudge ±100 ms. Offsets are remembered per video and per track. `Tab` (or a click on a line) picks which line the timing keys adjust, so a late top line can be fixed without touching the bottom one; a thin accent bar marks the top line while it is the target.
 - **Subtitles from anywhere.** `Name.<lang>.srt|ass|ssa|vtt` next to the video (also `.Jpn`, `.Chs`, `.Eng` from Netflix rips) and embedded MKV text tracks.
 - **Dictionaries per language.** Import Yomitan zips (terms, frequency, pitch, kanji) per profile. The profile follows the subtitle language. First run offers to download Jitendex and CC-CEDICT (checked by SHA-256).
 - **Resumes** where you stopped, remembers the tracks you picked, queues the other episodes of the folder.
@@ -61,8 +61,9 @@ Subtitles are drawn in "Noto Serif CJK JP" by default (Settings: SC or Yu Mincho
 | --- | --- |
 | `Space` | Pause or play |
 | `Ctrl+←` / `Ctrl+→` | Previous / next subtitle line |
-| `Ctrl+Shift+←` / `Ctrl+Shift+→` | Align timing so the previous / next line shows now |
-| `z` / `Z` | Subtitle delay −0.1 s / +0.1 s |
+| `Ctrl+Shift+←` / `Ctrl+Shift+→` | Align the timing target so its previous / next line shows now |
+| `z` / `Z` | Subtitle delay −0.1 s / +0.1 s, for the timing target (bottom line by default) |
+| `Tab` | Switch the timing target between the bottom and the top line (a click on a line also targets it) |
 | `j` / `J` | Next / previous scanned subtitle track (then off) |
 | `Ctrl+T` | Swap the scanned line and the second line |
 | `←` / `→` | Seek 5 s |
