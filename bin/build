@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+"$ROOT/bin/build-hoshidicts"
+mkdir -p "$ROOT/build/app"
+cd "$ROOT/build/app"
+
+qmake6 "$ROOT/mugi.pro"
+make -s -j"$(nproc)"
+cp mugi "$ROOT/build/mugi"
+
+echo "Built $ROOT/build/mugi"

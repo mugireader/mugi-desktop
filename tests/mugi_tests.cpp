@@ -1,0 +1,18 @@
+// Runs every test class in one process (Qt needs one QGuiApplication). Names start with the FR they verify.
+#include <QGuiApplication>
+
+int run_core(int, char **);
+int run_matroska(int, char **);
+int run_dictionary(int, char **);
+int run_popup(int, char **);
+
+int main(int argc, char **argv) {
+    qputenv("QT_QPA_PLATFORM", qgetenv("QT_QPA_PLATFORM").isEmpty() ? "offscreen" : qgetenv("QT_QPA_PLATFORM"));
+    QGuiApplication app(argc, argv);
+    int rc = 0;
+    rc |= run_core(argc, argv);
+    rc |= run_matroska(argc, argv);
+    rc |= run_popup(argc, argv);
+    rc |= run_dictionary(argc, argv);
+    return rc;
+}
