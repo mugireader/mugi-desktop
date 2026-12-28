@@ -26,7 +26,8 @@ MpvPlayer::MpvPlayer(const QString &hwdec, QObject *parent) : PlayerBackend(pare
     opt("config", "no");                 // never read ~/.config/mpv (D-06)
     opt("load-scripts", "no");
     opt("ytdl", "no");
-    opt("terminal", "no");
+    opt("terminal", qEnvironmentVariableIsSet("MUGI_DEBUG") ? "yes" : "no");
+    if (qEnvironmentVariableIsSet("MUGI_DEBUG")) opt("msg-level", "all=v");
     opt("vo", "libmpv");
     opt("hwdec", hwdecOption(hwdec).toUtf8().constData());
     opt("keep-open", "yes");
@@ -69,9 +70,22 @@ void MpvPlayer::command(const QStringList &args) {
     mpv_command_async(m_mpv, 0, argv.data());
 }
 
+void MpvPlayer::attachRenderContext(mpv_render_context *ctx) {
+    m_render = ctx;
+    if (ctx && !m_pendingPath.isEmpty()) {
+        const QString path = std::exchange(m_pendingPath, QString());
+        startLoad(path, m_startAt);
+    }
+}
+
 void MpvPlayer::load(const QString &path, double startSeconds) {
     if (!m_mpv) { emit errorOccurred(tr("libmpv could not start.")); return; }
     m_startAt = startSeconds;
+    if (!m_render) { m_pendingPath = path; return; }
+    startLoad(path, startSeconds);
+}
+
+void MpvPlayer::startLoad(const QString &path, double startSeconds) {
     setLoaded(false);
     setPosition(0);
     if (startSeconds > 1) {

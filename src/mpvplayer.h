@@ -24,7 +24,8 @@ public:
 
     mpv_handle *handle() const { return m_mpv; }
     // The video items keep one render context each; it must be freed before the player is destroyed.
-    void attachRenderContext(mpv_render_context *ctx) { m_render = ctx; }
+    // The first file waits for it: with vo=libmpv a file opened earlier fails with "No render context set".
+    void attachRenderContext(mpv_render_context *ctx);
     static QString hwdecOption(const QString &mode);
 
 private slots:
@@ -36,4 +37,6 @@ private:
     mpv_handle *m_mpv = nullptr;
     mpv_render_context *m_render = nullptr;
     double m_startAt = 0;
+    QString m_pendingPath;
+    void startLoad(const QString &path, double startSeconds);
 };

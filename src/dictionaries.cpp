@@ -26,6 +26,7 @@ struct Dictionaries::Impl {
 
 Dictionaries::Dictionaries(const QString &root, QObject *parent) : QObject(parent), m_root(root), d(new Impl) {
     QDir().mkpath(root);
+    connect(this, &Dictionaries::changed, this, [this] { ++m_revision; });
 }
 
 Dictionaries::~Dictionaries() = default;

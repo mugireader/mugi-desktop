@@ -30,7 +30,7 @@ QList<DictEntry> group(const QList<DictEntry> &entries, int limit) {
 
 QVariantList build(const QList<DictEntry> &entries, Profile profile, const QString &palette) {
     QVariantList out;
-    for (const DictEntry &e : group(entries)) {
+    for (const DictEntry &e : group(entries, 8)) {
         QStringList glosses;
         QString simp, trad;
         for (const auto &g : e.glossaries) {

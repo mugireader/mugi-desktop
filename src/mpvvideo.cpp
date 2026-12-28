@@ -4,11 +4,12 @@
 #include <mpv/render.h>
 #include <mpv/render_gl.h>
 
+#include <QDebug>
 #include <QGuiApplication>
 #include <QImage>
 #include <QOpenGLContext>
 #include <QOpenGLFramebufferObject>
-#include <QPainter>
+#include <QSGSimpleTextureNode>
 #include <QQuickOpenGLUtils>
 #include <QQuickWindow>
 #include <QtGui/qguiapplication_platform.h>
@@ -65,6 +66,7 @@ public:
         mpv_opengl_fbo f{static_cast<int>(fbo->handle()), fbo->width(), fbo->height(), 0};
         int flip = 0;
         mpv_render_param params[] = {{MPV_RENDER_PARAM_OPENGL_FBO, &f}, {MPV_RENDER_PARAM_FLIP_Y, &flip}, {MPV_RENDER_PARAM_INVALID, nullptr}};
+        mpv_render_context_update(m_ctx);
         mpv_render_context_render(m_ctx, params);
         QQuickOpenGLUtils::resetOpenGLState();
     }
@@ -93,7 +95,7 @@ void MpvVideo::setPlayer(QObject *p) {
     update();
 }
 
-MpvVideoSw::MpvVideoSw(QQuickItem *parent) : QQuickPaintedItem(parent) {}
+MpvVideoSw::MpvVideoSw(QQuickItem *parent) : QQuickItem(parent) { setFlag(ItemHasContents); }
 MpvVideoSw::~MpvVideoSw() { freeContext(); }
 
 void MpvVideoSw::setPlayer(QObject *p) {
@@ -117,19 +119,20 @@ void MpvVideoSw::createContext() {
     if (m_ctx || !p || !p->handle()) return;
     const char *api = MPV_RENDER_API_TYPE_SW;
     mpv_render_param params[] = {{MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(api)}, {MPV_RENDER_PARAM_INVALID, nullptr}};
-    if (mpv_render_context_create(&m_ctx, p->handle(), params) < 0) { m_ctx = nullptr; return; }
+    const int rc = mpv_render_context_create(&m_ctx, p->handle(), params);
+    if (rc < 0) { qWarning() << "mpv render context:" << mpv_error_string(rc); m_ctx = nullptr; return; }
     p->attachRenderContext(m_ctx);
     mpv_render_context_set_update_callback(m_ctx, [](void *self) {
         QMetaObject::invokeMethod(static_cast<MpvVideoSw *>(self), [s = static_cast<MpvVideoSw *>(self)] { s->update(); }, Qt::QueuedConnection);
     }, this);
 }
 
-void MpvVideoSw::paint(QPainter *painter) {
-    painter->fillRect(boundingRect(), Qt::black);
+QSGNode *MpvVideoSw::updatePaintNode(QSGNode *old, UpdatePaintNodeData *) {
+    auto *node = static_cast<QSGSimpleTextureNode *>(old);
     createContext();
-    if (!m_ctx) return;
-    const QSize size = (QSizeF(width(), height()) * (window() ? window()->devicePixelRatio() : 1.0)).toSize();
-    if (size.isEmpty()) return;
+    const qreal dpr = window() ? window()->devicePixelRatio() : 1.0;
+    const QSize size = (QSizeF(width(), height()) * dpr).toSize();
+    if (!m_ctx || size.isEmpty()) { delete node; return nullptr; }
     if (m_frame.size() != size) m_frame = QImage(size, QImage::Format_RGB32);
     int sz[2] = {size.width(), size.height()};
     size_t stride = m_frame.bytesPerLine();
@@ -137,7 +140,15 @@ void MpvVideoSw::paint(QPainter *painter) {
     mpv_render_param params[] = {{MPV_RENDER_PARAM_SW_SIZE, sz}, {MPV_RENDER_PARAM_SW_FORMAT, const_cast<char *>(fmt)},
                                  {MPV_RENDER_PARAM_SW_STRIDE, &stride}, {MPV_RENDER_PARAM_SW_POINTER, m_frame.bits()},
                                  {MPV_RENDER_PARAM_INVALID, nullptr}};
-    if (mpv_render_context_render(m_ctx, params) >= 0) painter->drawImage(boundingRect(), m_frame);
+    mpv_render_context_update(m_ctx);  // required after every update callback, or mpv never advances frames
+    if (mpv_render_context_render(m_ctx, params) < 0) { delete node; return nullptr; }
+    if (!node) {
+        node = new QSGSimpleTextureNode;
+        node->setOwnsTexture(true);
+    }
+    node->setTexture(window()->createTextureFromImage(m_frame));
+    node->setRect(boundingRect());
+    return node;
 }
 
 void registerMpvVideoTypes() {

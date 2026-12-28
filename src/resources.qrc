@@ -1,0 +1,17 @@
+<RCC>
+    <qresource prefix="/">
+        <file>Main.qml</file>
+        <file>Icon.qml</file>
+        <file>KitButton.qml</file>
+        <file>CueText.qml</file>
+        <file>PopupCard.qml</file>
+        <file>ControlBar.qml</file>
+        <file>SidePanel.qml</file>
+        <file>ShortcutsOverlay.qml</file>
+        <file>mugi.svg</file>
+        <file alias="fonts/SpaceGrotesk.ttf">fonts/SpaceGrotesk.ttf</file>
+        <file alias="fonts/JetBrainsMono.ttf">fonts/JetBrainsMono.ttf</file>
+        <file alias="i18n/en.json">i18n/en.json</file>
+        <file alias="i18n/es.json">i18n/es.json</file>
+    </qresource>
+</RCC>

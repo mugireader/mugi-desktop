@@ -11,11 +11,28 @@ class Theme : public QObject {
     Q_PROPERTY(QString accentForeground READ accentForeground NOTIFY changed)
     Q_PROPERTY(int radius READ radius NOTIFY changed)
     Q_PROPERTY(bool omarchy READ omarchy NOTIFY changed)
+    // The Mugi palette (near-black surfaces, GTM Lab style); only the accent and radius follow Omarchy.
+    Q_PROPERTY(QString bg READ bg CONSTANT)
+    Q_PROPERTY(QString surface READ surface CONSTANT)
+    Q_PROPERTY(QString surface2 READ surface2 CONSTANT)
+    Q_PROPERTY(QString border READ border CONSTANT)
+    Q_PROPERTY(QString fg READ fg CONSTANT)
+    Q_PROPERTY(QString muted READ muted CONSTANT)
+    Q_PROPERTY(QString faint READ faint CONSTANT)
+    Q_PROPERTY(QString danger READ danger CONSTANT)
 
 public:
     explicit Theme(const QString &currentDirectory = {}, QObject *parent = nullptr, const QString &hyprctl = {});
     ~Theme() override;
 
+    QString bg() const { return "#0D0D0D"; }
+    QString surface() const { return "#141414"; }
+    QString surface2() const { return "#1A1A1A"; }
+    QString border() const { return "#262626"; }
+    QString fg() const { return "#F5F5F5"; }
+    QString muted() const { return "#9A9A9A"; }
+    QString faint() const { return "#6B6B6B"; }
+    QString danger() const { return "#E5665F"; }
     QString accent() const { return m_accent; }
     QString accentForeground() const;
     int radius() const { return m_radius; }

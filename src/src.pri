@@ -37,7 +37,8 @@ HEADERS += \
     $$SRC_DIR/playerbackend.h \
     $$SRC_DIR/mpvplayer.h \
     $$SRC_DIR/mpvvideo.h \
-    $$SRC_DIR/session.h
+    $$SRC_DIR/session.h \
+    $$SRC_DIR/appcontext.h
 
 SOURCES += \
     $$SRC_DIR/cueindex.cpp \
@@ -56,4 +57,7 @@ SOURCES += \
     $$SRC_DIR/portalfilepicker.cpp \
     $$SRC_DIR/mpvplayer.cpp \
     $$SRC_DIR/mpvvideo.cpp \
-    $$SRC_DIR/session.cpp
+    $$SRC_DIR/session.cpp \
+    $$SRC_DIR/appcontext.cpp
+
+RESOURCES += $$SRC_DIR/resources.qrc

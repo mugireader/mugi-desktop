@@ -2,7 +2,7 @@
 
 #include <QImage>
 #include <QQuickFramebufferObject>
-#include <QQuickPaintedItem>
+#include <QQuickItem>
 #include <QPointer>
 
 class MpvPlayer;
@@ -28,13 +28,13 @@ private:
 
 // Software path (MPV_RENDER_API_TYPE_SW) for the software scene graph and the offscreen harness. It is
 // also what makes real-video screenshots possible without a GPU.
-class MpvVideoSw : public QQuickPaintedItem {
+class MpvVideoSw : public QQuickItem {
     Q_OBJECT
     Q_PROPERTY(QObject *player READ player WRITE setPlayer NOTIFY playerChanged)
 public:
     explicit MpvVideoSw(QQuickItem *parent = nullptr);
     ~MpvVideoSw() override;
-    void paint(QPainter *painter) override;
+    QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *) override;
     QObject *player() const { return m_player; }
     void setPlayer(QObject *p);
 signals:

@@ -20,10 +20,13 @@ struct InstalledDictionary {
 // lock is only held briefly, so lists and lookups work while a long import runs under the import lock.
 class Dictionaries : public QObject {
     Q_OBJECT
+    Q_PROPERTY(int revision READ revision NOTIFY changed)
 public:
     explicit Dictionaries(const QString &root, QObject *parent = nullptr);
     ~Dictionaries() override;
 
+    int revision() const { return m_revision; }
+    Q_INVOKABLE bool hasProfileDictionaries(const QString &profile) const { return hasDictionaries(profileFromId(profile)); }
     QList<InstalledDictionary> list(Profile p) const;
     bool hasDictionaries(Profile p) const;
     // Synchronous import of one Yomitan zip. Returns an error message, or an empty string on success.
@@ -52,6 +55,7 @@ private:
     void save(Profile p, QList<InstalledDictionary> items);
 
     QString m_root;
+    int m_revision = 0;
     mutable QMutex m_lock, m_importLock;
     std::unique_ptr<Impl> d;
 };
