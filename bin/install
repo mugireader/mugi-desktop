@@ -1,0 +1,18 @@
+#!/bin/sh
+# Builds the Arch package. Installs it only when that needs no interactive password; otherwise prints
+# the command to run (the build never asks for one).
+set -eu
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+cd "$ROOT/pkgbuild"
+makepkg -f "$@"
+PKG="$(ls -t "$ROOT"/pkgbuild/mugi-*.pkg.tar.* | grep -v -- '-debug-' | head -n1)"
+
+if sudo -n true 2>/dev/null; then
+    sudo -n pacman -U --noconfirm "$PKG"
+    echo "Installed $PKG"
+else
+    echo
+    echo "Package built: $PKG"
+    echo "Install it with:  sudo pacman -U \"$PKG\""
+fi

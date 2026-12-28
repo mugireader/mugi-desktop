@@ -1,0 +1,32 @@
+# Maintainer: mugireader <https://github.com/mugireader/mugi-desktop>
+pkgname=mugi
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Video player with subtitles you can scan with Yomitan dictionaries (Japanese, Chinese)'
+arch=('x86_64' 'aarch64')
+url='https://github.com/mugireader/mugi-desktop'
+license=('GPL-3.0-or-later')
+depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'mpv' 'xdg-desktop-portal')
+optdepends=('qt6-wayland: native Wayland window'
+            'noto-fonts-cjk: Noto Serif CJK for subtitles'
+            'xdg-desktop-portal-gtk: file chooser portal for non-KDE desktops')
+makedepends=('gcc' 'make' 'cmake' 'git')
+source=()
+sha256sums=()
+
+# Builds from the working tree (the submodules must be checked out), like the other Omarchy apps.
+build() {
+  cd "$startdir/.."
+  ./bin/build
+}
+
+package() {
+  cd "$startdir/.."
+  install -Dm755 build/mugi "$pkgdir/usr/bin/mugi"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 docs/licenses/SpaceGrotesk-OFL.txt "$pkgdir/usr/share/licenses/$pkgname/SpaceGrotesk-OFL.txt"
+  install -Dm644 docs/licenses/JetBrainsMono-OFL.txt "$pkgdir/usr/share/licenses/$pkgname/JetBrainsMono-OFL.txt"
+  install -Dm644 third_party/hoshidicts/LICENSE "$pkgdir/usr/share/licenses/$pkgname/hoshidicts-LICENSE"
+  install -Dm644 "$startdir/mugi.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/mugi.svg"
+  install -Dm644 "$startdir/mugi.desktop" "$pkgdir/usr/share/applications/mugi.desktop"
+}

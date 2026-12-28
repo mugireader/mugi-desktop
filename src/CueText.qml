@@ -28,7 +28,7 @@ Item {
     Rectangle {
         id: mark
         visible: root.markStart >= 0 && root.markLength > 0
-        color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.38)
+        color: Qt.rgba(Qt.color(theme.accent).r, Qt.color(theme.accent).g, Qt.color(theme.accent).b, 0.5)
         radius: 3
         property rect a: root.markStart >= 0 ? geo.positionToRectangle(root.markStart) : Qt.rect(0, 0, 0, 0)
         property rect b: root.markStart >= 0 ? geo.positionToRectangle(root.markStart + root.markLength) : Qt.rect(0, 0, 0, 0)
@@ -36,6 +36,7 @@ Item {
         y: geo.y + a.y
         width: Math.max(4, b.x - a.x)
         height: a.height
+        z: 0
     }
     Text {
         id: shown

@@ -111,6 +111,23 @@ private slots:
         QVERIFY(!r.isEmpty());
         QCOMPARE(r[0].expression, QString::fromUtf8("详细"));
     }
+    void fr14_real_jitendex_flattens_to_a_gloss_line() {
+        const QString real = QString(BUNDLE_DIR) + "/ja/jitendex-yomitan.zip";
+        if (!QFile::exists(real)) QSKIP("run tools/bundle/fetch_dictionaries.py");
+        QCOMPARE(DictFetcher::sha256File(real), DictFetcher::pinned()[0].sha256);
+        QTemporaryDir dir;
+        Dictionaries d(dir.path());
+        QCOMPARE(d.importZip(Profile::Japanese, real), QString());
+        const auto r = d.lookup(Profile::Japanese, QString::fromUtf8("食べたい"));
+        QVERIFY(!r.isEmpty());
+        QCOMPARE(r[0].expression, QString::fromUtf8("食べる"));
+        const auto model = PopupModel::build({r[0]}, Profile::Japanese, "standard");
+        const QString gloss = model[0].toMap()["gloss"].toString();
+        QVERIFY2(gloss.startsWith("to eat"), qPrintable(gloss));
+        QVERIFY(!gloss.contains("You should"));          // examples are dropped
+        QVERIFY(gloss.count(QString::fromUtf8(" ◆ ")) <= 5);   // at most 6 glosses
+        QCOMPARE(model[0].toMap()["reading"].toString(), QString::fromUtf8("たべる"));
+    }
     void fr09_pinned_list_matches_mugi_reader() {
         const auto p = DictFetcher::pinned();
         QCOMPARE(p.size(), 2);

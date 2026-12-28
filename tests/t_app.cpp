@@ -63,6 +63,14 @@ private slots:
         QCOMPARE(code, QLocale::system().name().replace('_', '-').size() >= 2 && QLocale::system().name() != "C"
                            ? QLocale::system().name().replace('_', '-') : QString("en"));
     }
+    void fr13_bundled_spanish_catalog_translates_the_window_strings() {
+        QTemporaryDir dir;
+        write(dir.path() + "/language", "es-AR\n");
+        Translator tr(dir.path() + "/language", ":/i18n");
+        QCOMPARE(tr.translate("Main", "Open video"), QString("Abrir video"));
+        QCOMPARE(tr.translate("Main", "Settings"), QString("Ajustes"));
+        QVERIFY(tr.translate("Main", "Not a string").isNull());   // untranslated falls back to English
+    }
     void fr12_settings_persist_and_validate() {
         QTemporaryDir dir;
         {
