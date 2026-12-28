@@ -28,7 +28,7 @@ The owner learns Japanese and Mandarin from dramas and anime. On the desktop mpv
 | FR-04 | M | **Cue overlay.** The app draws the cue text itself in a CJK serif; mpv's subtitle rendering is off. Formatting tags are stripped. Font family, size and vertical margin are settings. |
 | FR-05 | M | **Scan by hover.** With the activation key held (or none required), hovering a character opens the popup for the text from that character to the end of the line (cap 24 code points). Leaving the cue and popup closes it after 250 ms. Punctuation and spaces do not scan. The scanned character is highlighted. |
 | FR-06 | M | **Keys.** Space pause. `Ctrl+Left/Right` previous/next cue (mpv `sub-seek` semantics). `Ctrl+Shift+Left/Right` align timing to the previous/next cue. `z`/`Z` offset ∓100 ms (z: −0.1 s, Z: +0.1 s). `j`/`J` cycle the scanned subtitle track forward/backward. `Ctrl+t` swaps scanned line and second line. `?` shortcuts overlay. `q` quit. `f` fullscreen. `Left/Right` seek 5 s, `Up/Down` 60 s. `Esc` leaves fullscreen or closes the popup. |
-| FR-07 | M | **Own cue index.** Cue navigation uses our index of all cues (external files parsed, embedded Matroska tracks read by our own reader, ADR-0005), not mpv's `sub-seek`. Until an embedded track is indexed, navigation falls back to `sub-seek`. |
+| FR-07 | M | **Own cue index.** Cue navigation uses our index of all cues (external files parsed, embedded Matroska tracks read by our own reader, ADR-0005), not mpv's `sub-seek`. Navigation of an embedded track works once it is indexed (a background read, a fraction of a second for a local file); until then the track list shows it is still reading. The `sub-seek` fallback is dropped (changelog 2026-12-28). |
 | FR-08 | M | **Dictionaries and profiles.** Import Yomitan zips (term, frequency, pitch, kanji) per profile (日本語 `ja`, 中文 `zh`) through hoshidicts. The profile follows the scanned track's language, overridable per video, with last used as fallback. Dictionaries can be enabled, ordered and deleted. |
 | FR-09 | M | **First-run dictionaries.** If a profile has no dictionary, offer to download Jitendex (ja) and CC-CEDICT (zh), pinned by SHA-256 (same URLs and hashes as mugi-reader `tools/bundle/fetch_dictionaries.py`), with progress and cancel, then import. Manual import stays available. A hash mismatch discards the file. |
 | FR-10 | M | **Timing.** Per-track offsets in ms (`sub-delay`/`secondary-sub-delay`), changed with `z`/`Z` and the align keys, shown briefly, remembered per video and per track. |
@@ -47,7 +47,7 @@ The owner learns Japanese and Mandarin from dramas and anime. On the desktop mpv
 | NFR-01 | Hover to popup visible under 150 ms on a warm dictionary (measured in a test with the real Jitendex when present, skipped otherwise). |
 | NFR-02 | A cue navigation shows the new cue within 500 ms. Indexing an embedded track runs off the UI thread. |
 | NFR-03 | Works offline. The only network use is the first-run download (FR-09), started by the user. Tests never use the network. |
-| NFR-04 | Runs on plain Linux, Wayland and X11, Qt 6.5 or newer, libmpv 0.35 or newer. No Omarchy, Hyprland or KDE needed. |
+| NFR-04 | Runs on plain Linux, Wayland and X11, Qt 6.6 or newer, libmpv 0.35 or newer. No Omarchy, Hyprland or KDE needed. |
 | NFR-05 | Qt Test suite runs offscreen with no GPU, no display and no libmpv playback (`bin/test`). |
 | C-01 | GPL-3.0-or-later. Ported code (mugi-reader core, Kotlin to C++) keeps its license; hoshidicts is GPL-3.0; Zhongwen palette values are facts, no Zhongwen code. |
 | C-02 | C++17, Qt 6, qmake6. libmpv render API (ADR-0002). No WebEngine. |
@@ -85,3 +85,4 @@ The owner learns Japanese and Mandarin from dramas and anime. On the desktop mpv
 ## Changelog
 
 - 2026-12-27: first draft with owner decisions D-01 to D-08; approved by delegation.
+- 2026-12-28: built. FR-07 drops the `sub-seek` fallback (the app never loads subtitles into mpv, so mpv has no subtitle ids to `sub-seek` on). NFR-04 raises Qt to 6.6 (`QQuickOpenGLUtils`). Cue text, scan and navigation all come from our own index.

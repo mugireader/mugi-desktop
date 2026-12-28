@@ -8,17 +8,17 @@ One executable `mugi`, C++17, Qt 6 (Core, Gui, Qml, Quick, QuickControls2 Basic 
 
 | Layer | Files (`src/`) | Role |
 | --- | --- | --- |
-| Pure logic (Qt Core only, unit-tested) | `cue.h`, `cueindex.*`, `cuetext.*`, `subtitleparser.*`, `subtitlefilematcher.*`, `languageresolver.*`, `matroska.*`, `lookuptext.*`, `subtiming.*`, `glossary.*`, `pinyin.*`, `popupmodel.*` | Ported from mugi-reader `core/` (Kotlin to C++) plus tone parsing and gloss flattening |
+| Pure logic (Qt Core only, unit-tested) | `cue.h`, `cueindex.*`, `textutil.*` (CueText, LookupText), `subtitles.*` (profiles, LanguageResolver, parsers, file matcher), `matroska.*`, `subtiming.h`, `pinyin.*`, `glossary.*`, `popupmodel.*` | Ported from mugi-reader `core/` (Kotlin to C++) plus tone parsing, gloss flattening and the popup model |
 | Dictionary | `dictionaries.*`, `dictfetcher.*` | hoshidicts import and lookup per profile, first-run download with SHA-256 |
-| Player | `mpvplayer.*`, `mpvvideo.*`, `playerbackend.h`, `fakebackend.*` | libmpv handle, property observation, render item; `PlayerBackend` is the test seam |
+| Player | `playerbackend.h`, `mpvplayer.*`, `mpvvideo.*` | libmpv handle, property observation, render items; `PlayerBackend` is the test seam (`tests/fakeplayer.h`) |
 | Session | `session.*` | Everything one watched video needs: tracks, cue indexes, offsets, current cues, scan state, navigation. QML sees this as `session` |
-| App | `settings.*`, `library.*`, `theme.*`, `translator.*`, `filepicker.h`, `portalfilepicker.*`, `main.cpp` | Settings (QSettings), per-video memory (JSON), theme, language, portal chooser |
-| QML | `Main.qml`, `CueText.qml`, `PopupCard.qml`, `ControlBar.qml`, `ShortcutsOverlay.qml`, `SettingsPanel.qml`, `DictionaryPanel.qml`, `Kit*.qml` | UI |
+| App | `settings.*`, `library.*`, `theme.*`, `translator.*`, `filepicker.h`, `portalfilepicker.*`, `appcontext.*`, `main.cpp` | Settings (QSettings), per-video memory (JSON), theme, language, portal chooser, the context shared by the app and the harness |
+| QML | `Main.qml`, `CueText.qml`, `PopupCard.qml`, `ControlBar.qml`, `SidePanel.qml`, `ShortcutsOverlay.qml`, `KitButton.qml`, `Icon.qml` | UI |
 
 ### Data flow
 
 1. `Session.open(path)` starts `MpvPlayer` (hwdec options, `sub-visibility=no`, `sid=no` auto-load off), lists external files next to the video (`SubtitleFileMatcher`), parses them into `CueIndex` objects, and reads the embedded tracks in a worker thread (`MatroskaSubtitleReader`, ADR-0005).
-2. mpv's `track-list` supplies embedded tracks. The scanned track and second line are chosen (FR-11) and loaded: external files are fed to mpv with `sub-add` only so audio/subtitle ids exist for the seek fallback; the text shown always comes from our own `CueIndex` by the current playback time (`time-pos` minus offset). This avoids depending on `sub-text` for embedded tracks and gives hover text instantly after seeks.
+2. Embedded tracks come from our own Matroska reader (track number, language, name, codec), not from mpv's `track-list`. The scanned track and second line are chosen (FR-11). Subtitles are never loaded into mpv; the text shown always comes from our own `CueIndex` by the current playback time (`time-pos` minus offset). Hover text is exact right after a seek and `sub-text` is never needed (A-01 is moot).
 3. A 30 Hz time observer plus seek events update `session.scannedText` and `session.secondText` (FR-04, A-01 is therefore only needed for the fallback).
 4. QML `CueText` lays out the text with one `Text` item per line; hover is a `HoverHandler` mapped to a character offset through `TextMetrics`/`positionAt`-style hit testing (`Text.positionAt`), and the activation key is checked against the pointer event's modifiers (FR-05, D-04).
 5. `session.scan(trackRole, offset)` builds the lookup text (`LookupText`), asks `Dictionaries::lookup(profile, text)` on a worker thread, and publishes a `QVariantList` model of entries (`PopupModel`). QML draws it in `PopupCard`.
@@ -29,13 +29,13 @@ Video fills the window. Second line at the top, scanned line at the bottom, both
 
 ## 2. Video rendering (ADR-0002)
 
-`MpvVideo` is a `QQuickFramebufferObject` that owns an `mpv_render_context` (OpenGL). The renderer lives on the render thread, `mpv_render_context_set_update_callback` queues `update()`. When the Qt scene graph is not OpenGL (software backend, offscreen) `MpvVideoSw` (a `QQuickPaintedItem`) renders with `MPV_RENDER_API_TYPE_SW` into a `QImage`; it is also what the offscreen harness uses to take real screenshots. `main.cpp` forces the OpenGL scene graph unless `MUGI_SOFTWARE=1`.
+`MpvVideo` is a `QQuickFramebufferObject` that owns an `mpv_render_context` (OpenGL). The renderer lives on the render thread, `mpv_render_context_set_update_callback` queues `update()`. When the Qt scene graph is not OpenGL (software backend, offscreen) `MpvVideoSw` (a `QQuickItem` returning a `QSGSimpleTextureNode`; a `QQuickPaintedItem` did not show on the software scene graph) renders with `MPV_RENDER_API_TYPE_SW` into a `QImage`; it is also what the offscreen harness uses to take real screenshots. `main.cpp` forces the OpenGL scene graph unless `MUGI_SOFTWARE=1`.
 
-mpv options (D-06, set programmatically, never reading `~/.config/mpv`): `config=no`, `hwdec=auto-safe` (setting `vaapi` is tried first when `VAAPI` is detectable, then falls back), `vo=libmpv`, `gpu-api=opengl` for the render API (`gpu-next` is a `vo` and does not apply to libmpv render API; recorded in ADR-0002), `keep-open=yes`, `sub-auto=no`, `sub-visibility=no`, `audio-display=no`, `osd-level=0`, `input-default-bindings=no`, `input-vo-keyboard=no`, `demuxer-max-bytes=150MiB`. Setting "Hardware decoding" offers auto-safe / off.
+mpv options (D-06, set programmatically, never reading `~/.config/mpv`): `config=no`, `hwdec=vaapi,auto-safe` (VAAPI first like the owner's mpv.conf, then whatever mpv considers safe, then software; `no` in settings and always in the software path), `vo=libmpv`, `gpu-api=opengl` for the render API (`gpu-next` is a `vo` and does not apply to libmpv render API; recorded in ADR-0002), `keep-open=yes`, `sub-auto=no`, `sub-visibility=no`, `audio-display=no`, `osd-level=0`, `input-default-bindings=no`, `input-vo-keyboard=no`, `demuxer-max-bytes=150MiB`. Setting "Hardware decoding" offers auto-safe / off.
 
 ## 3. Cue index and Matroska (FR-07, ADR-0005)
 
-`CueIndex` ports `CueIndex.kt` method for method: `lastStarted`, `current`, `next`, `previous`, `restart`, `back` with the same merging of shared starts. The `MatroskaSubtitleReader` ports `Matroska.kt` over a `ByteSource` interface (`FileSource` with `QFile`, `BufferSource` for tests), reading EBML IDs and sizes, `Tracks`, and the blocks of `S_TEXT/*` tracks, zlib (`qUncompress` with a prepended length header) and header-stripping compression. Navigation seeks to `start + 20 ms + sub-delay` with `seek <t> absolute+exact`.
+`CueIndex` ports `CueIndex.kt` method for method: `lastStarted`, `current`, `next`, `previous`, `restart`, `back` with the same merging of shared starts. The `MatroskaSubtitleReader` ports `Matroska.kt` over a `ByteSource` interface (`FileSource` with `QFile`, `BufferSource` for tests), reading EBML IDs and sizes, `Tracks`, and the blocks of `S_TEXT/*` tracks, zlib (`qUncompress` with a prepended length header) and header-stripping compression. Navigation seeks to `start + 20 ms + offset` with `seek <t> absolute+exact`. The first file is loaded only after the video item created the render context (mpv fails with "No render context set" otherwise).
 
 ## 4. Dictionaries (FR-08, FR-09, FR-14, ADR-0004)
 
@@ -45,7 +45,7 @@ mpv options (D-06, set programmatically, never reading `~/.config/mpv`): `config
 
 For each `LookupResult` (grouped by expression and reading, limit 12):
 - `Glossary::flatten(json)` returns the list of gloss texts: plain strings kept, structured-content nodes walked depth-first collecting `li` and top-level text, dropping nodes with `data.content` of `example-sentence*`, `extra-info`, `forms`, `xref` and similar (Jitendex classes). At most 6, then `…`.
-- Chinese: `Pinyin::syllables(reading)` splits `xiáng xì` / `xiang2 xi4` into syllables with tone 1..5; palette colors from the requirements (Pleco 3 and 4 lightened for black: `#6f6bff`, `#c15cf0`, recorded here). Traditional form is read from the term's glossary prefix `Traditional:`/ the dictionary's definition tag if present, else the simplified form only (A-03; resolved in the real-data check, see handoff).
+- Chinese: `Pinyin::syllables(reading)` splits `xiáng xì` / `xiang2 xi4` into syllables with tone 1..5; palette colors from the requirements (Pleco 3 and 4 lightened for black: `#6f6bff`, `#c15cf0`, recorded here). Both forms are in the glossary: spans with `data.cccedict` `headword-simp` and `headword-trad` (A-03 verified on the real CC-CEDICT). The reading has no spaces (`xiángxì`), so `Pinyin::syllables` splits by rule: initial consonants, vowel run, then `n`/`ng`/`r` when not followed by a vowel.
 - Japanese: reading shown as furigana over the expression when it differs; frequency chips (`dict value`), pitch chips (`[n]`).
 
 ## 5. Theme, language, files (FR-13, D-02)
@@ -66,8 +66,9 @@ For each `LookupResult` (grouped by expression and reading, limit 12):
 | `FilePicker` | `PortalFilePicker` | fake that returns a path |
 | `Theme(dir, hyprctl)`, `Translator(file, dir)` | defaults | temp dirs |
 | `Dictionaries(root)` | data dir | temp dir + fixture zips |
+| `AppContext` | the real app | the harness builds the same context with fakes |
 
-Test binaries: `tests/mugi_tests.cpp` (units, Qt Test, names `fr05_...`) and `tests/harness_tests.cpp` (loads the real `Main.qml` with `QT_QPA_PLATFORM=offscreen`, `FakePlayer`, sends mouse and key events, grabs the window).
+Test binaries: `tests/t_*.cpp` (units, Qt Test, names `fr05_...`, one process in `mugi_tests.cpp`) and `tests/t_harness.cpp` (loads the real `Main.qml` on the software scene graph with `QT_QPA_PLATFORM=offscreen`, `FakePlayer`, sends mouse and key events, grabs the window).
 
 ## 8. Requirement map
 

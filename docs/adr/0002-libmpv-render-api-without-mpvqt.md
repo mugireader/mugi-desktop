@@ -15,3 +15,6 @@ Video plays with libmpv (`mpv_create`, `mpv_render_context_create`), the same en
 - `vo=gpu-next` of the owner's mpv.conf is a window VO and is not selectable with the render API; libmpv renders with its own `gpu` renderer on our OpenGL context. Hardware decoding (`hwdec=auto-safe`, VAAPI) is unaffected.
 - Qt Quick must run on the OpenGL RHI backend for the fast path; `main.cpp` forces it unless `MUGI_SOFTWARE=1`.
 - The render context must be freed on the render thread before the mpv handle is destroyed.
+- The first `loadfile` waits for the render context (`vo=libmpv` has no output otherwise).
+- The software item is a `QQuickItem` with a texture node. `QQuickPaintedItem` drew nothing on the software scene graph in testing.
+- Zero-copy hardware decoding cannot feed the software renderer, so `hwdec=no` is used there.
