@@ -13,6 +13,7 @@ Rectangle {
         [qsTr("Previous / next subtitle line"), "Ctrl+←  Ctrl+→"],
         [qsTr("Align timing to previous / next line"), "Ctrl+Shift+←  Ctrl+Shift+→"],
         [qsTr("Subtitle delay −0.1 s / +0.1 s"), "z  Z"],
+        [qsTr("Timing keys act on the top or bottom line"), "Tab"],
         [qsTr("Next / previous subtitle track"), "j  J"],
         [qsTr("Swap scanned line and second line"), "Ctrl+T"],
         [qsTr("Seek 5 seconds"), "←  →"],

@@ -12,6 +12,10 @@ Item {
     readonly property bool hovered: hover.hovered
     // Fires when the pointer rests on a character: index into `text`, and the character's rectangle.
     signal hoverChanged2()
+    // Timing target marker (FR-21): always on the top line while it is the target, on the bottom line
+    // only while the toast is up.
+    readonly property bool targeted: session.timingTarget === role
+    readonly property bool markerShown: targeted && (role === "second" || session.timingFlash)
     visible: text !== ""
     implicitWidth: shown.implicitWidth + 28
     implicitHeight: shown.implicitHeight + 12
@@ -24,6 +28,16 @@ Item {
         anchors.fill: parent
         radius: Math.min(theme.radius, 10)
         color: Qt.rgba(0, 0, 0, 0.55)
+    }
+    Rectangle {
+        objectName: "targetMark"
+        visible: root.markerShown
+        x: 0
+        y: 4
+        width: 3
+        height: parent.height - 8
+        radius: 1.5
+        color: theme.accent
     }
     Rectangle {
         id: mark
@@ -58,6 +72,7 @@ Item {
         text: root.text
         color: "transparent"
         readOnly: true
+        enabled: false      // geometry only: it must not take mouse presses meant for the tap handler (FR-20)
         selectByMouse: false
         activeFocusOnPress: false
         font: shown.font
@@ -94,6 +109,11 @@ Item {
         const lp = geo.mapFromItem(root, p.x, p.y)
         if (lp.x < 0 || lp.y < 0 || lp.x > geo.width || lp.y > geo.height) return
         session.scan(root.role, charIndexAt(lp.x, lp.y))
+    }
+    // FR-20: a click targets this line. The stage's tap handler (pause) skips taps over a cue line.
+    TapHandler {
+        acceptedButtons: Qt.LeftButton
+        onTapped: session.setTimingTarget(root.role)
     }
     HoverHandler {
         id: hover

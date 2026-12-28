@@ -77,6 +77,8 @@ Rectangle {
                                 Layout.fillWidth: true
                                 Text { text: modelData.label; color: theme.fg; font.family: ui.family; font.pixelSize: 14; font.weight: Font.Medium; Layout.fillWidth: true; elide: Text.ElideRight }
                                 Text { text: modelData.offset; visible: modelData.offset !== "+0.000 s"; color: theme.muted; font.family: ui.mono; font.pixelSize: 11 }
+                                KitButton { objectName: "delayMinus"; height: 22; implicitHeight: 22; implicitWidth: 26; pad: 6; text: "−"; onClicked: session.nudgeTrack(modelData.key, -100) }
+                                KitButton { objectName: "delayPlus"; height: 22; implicitHeight: 22; implicitWidth: 26; pad: 6; text: "+"; onClicked: session.nudgeTrack(modelData.key, 100) }
                             }
                             RowLayout {
                                 Layout.fillWidth: true

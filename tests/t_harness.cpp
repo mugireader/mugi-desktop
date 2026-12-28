@@ -40,6 +40,8 @@ class HarnessTests : public QObject {
         QMetaObject::invokeMethod(item(cue), "sceneCenterOf", Q_RETURN_ARG(QVariant, p), Q_ARG(QVariant, i));
         return p.toPointF().toPoint();
     }
+    // Move first like a real pointer, then click (a bare synthetic click skips the hover update).
+    void click(QPoint p) { QTest::mouseMove(win, p); QTest::mouseClick(win, Qt::LeftButton, Qt::NoModifier, p); }
     void key(Qt::Key k, Qt::KeyboardModifiers m = Qt::NoModifier) { QTest::keyClick(win, k, m); }
 
 private slots:
@@ -186,6 +188,41 @@ private slots:
         key(Qt::Key_T, Qt::ControlModifier);
         QCOMPARE(ctx->session()->scannedKey(), second);
         QCOMPARE(item("bottomCue")->property("text").toString(), QString("We eat"));
+    }
+    void fr17_tab_toggles_the_timing_target_and_shows_the_marker_on_the_top_line() {
+        QCOMPARE(ctx->session()->timingTarget(), QString("scanned"));
+        QVERIFY(!item("topCue")->findChild<QQuickItem *>("targetMark")->isVisible());
+        key(Qt::Key_Tab);
+        QCOMPARE(ctx->session()->timingTarget(), QString("second"));
+        QTRY_VERIFY(item("topCue")->findChild<QQuickItem *>("targetMark")->isVisible());
+        key(Qt::Key_Z);                                   // FR-18 through the real shortcut
+        QCOMPARE(ctx->session()->offsetFor("ext:Show.E01.en.srt"), -100);
+        QCOMPARE(ctx->session()->offsetFor("ext:Show.E01.zh.srt"), 0);
+        key(Qt::Key_Tab);
+        QCOMPARE(ctx->session()->timingTarget(), QString("scanned"));
+        QTRY_VERIFY(!item("topCue")->findChild<QQuickItem *>("targetMark")->isVisible());
+    }
+    void fr21_the_bottom_marker_shows_only_while_the_toast_is_up() {
+        QVERIFY(!item("bottomCue")->findChild<QQuickItem *>("targetMark")->isVisible());
+        key(Qt::Key_Tab); key(Qt::Key_Tab);               // toast for the bottom line
+        QTRY_VERIFY(item("bottomCue")->findChild<QQuickItem *>("targetMark")->isVisible());
+        QTRY_VERIFY_WITH_TIMEOUT(!item("bottomCue")->findChild<QQuickItem *>("targetMark")->isVisible(), 4000);
+    }
+    void fr20_clicking_a_line_targets_it_without_pausing() {
+        const bool paused = player->paused();
+        click(charPos("topCue", 0));
+        QCOMPARE(ctx->session()->timingTarget(), QString("second"));
+        QCOMPARE(player->paused(), paused);
+        click(charPos("bottomCue", 0));
+        QCOMPARE(ctx->session()->timingTarget(), QString("scanned"));
+        QCOMPARE(player->paused(), paused);
+        click(QPoint(60, 300));   // empty video: still toggles pause
+        QCOMPARE(player->paused(), !paused);
+    }
+    void fr20_hover_scanning_still_works_after_a_click() {
+        click(charPos("bottomCue", 0));
+        QTest::mouseMove(win, charPos("bottomCue", 1));
+        QTRY_VERIFY(ctx->session()->popupVisible());
     }
     void fr06_question_mark_shows_the_shortcuts_and_escape_hides_them() {
         QVERIFY(!item("helpOverlay")->isVisible());

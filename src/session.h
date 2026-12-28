@@ -36,6 +36,9 @@ class Session : public QObject {
     Q_PROPERTY(bool indexing READ indexing NOTIFY tracksChanged)
     Q_PROPERTY(QString toast READ toast NOTIFY toastChanged)
     Q_PROPERTY(QString offsetLabel READ offsetLabel NOTIFY offsetChanged)
+    Q_PROPERTY(QString timingTarget READ timingTarget NOTIFY timingChanged)
+    Q_PROPERTY(QString timingTrackName READ timingTrackName NOTIFY timingChanged)
+    Q_PROPERTY(bool timingFlash READ timingFlash NOTIFY toastChanged)
     Q_PROPERTY(QVariantList popup READ popup NOTIFY popupChanged)
     Q_PROPERTY(bool popupVisible READ popupVisible NOTIFY popupChanged)
     Q_PROPERTY(QString popupRole READ popupRole NOTIFY popupChanged)
@@ -61,6 +64,12 @@ public:
     bool indexing() const { return m_pendingIndexing > 0; }
     QString toast() const { return m_toast; }
     QString offsetLabel() const;
+    // The track that z/Z and the align keys act on (FR-16): the second line only when it was targeted and
+    // is still shown there, else the scanned line.
+    QString timingKey() const;
+    QString timingTarget() const { return !m_secondKey.isEmpty() && timingKey() == m_secondKey ? "second" : "scanned"; }
+    QString timingTrackName() const;
+    bool timingFlash() const { return m_timingFlash; }
     QVariantList popup() const { return m_popup; }
     bool popupVisible() const { return m_popupVisible; }
     QString popupRole() const { return m_hoverRole; }
@@ -90,6 +99,9 @@ public slots:
     Q_INVOKABLE void alignToPrevious();
     Q_INVOKABLE void alignToNext();
     Q_INVOKABLE void nudge(int ms);
+    Q_INVOKABLE void nudgeTrack(const QString &key, int ms);
+    Q_INVOKABLE void toggleTimingTarget();
+    Q_INVOKABLE void setTimingTarget(const QString &role);
     Q_INVOKABLE void cycleTrack(int direction);
     Q_INVOKABLE void swapLines();
     Q_INVOKABLE void setScanned(const QString &key);
@@ -109,6 +121,7 @@ signals:
     void tracksChanged();
     void toastChanged();
     void offsetChanged();
+    void timingChanged();
     void popupChanged();
     void errorChanged();
     void indexingFinished();
@@ -134,6 +147,8 @@ private:
     void clearPopup();
     VideoMemory memory() const;
     void flashOffset();
+    void showTimingToast(const QString &text);
+    QString lineName() const { return timingTarget() == "second" ? tr("Top line") : tr("Bottom line"); }
 
     PlayerBackend *m_player;
     Dictionaries *m_dicts;
@@ -144,7 +159,8 @@ private:
     QStringList m_playlist;
     int m_playIndex = -1;
     QList<SubTrack> m_tracks;
-    QString m_scannedKey, m_secondKey;
+    QString m_scannedKey, m_secondKey, m_timingKey;
+    bool m_timingFlash = false;
     QHash<QString, qint64> m_offsets;
     Profile m_profileOverride = Profile::None;
     QString m_scannedText, m_secondText, m_toast, m_error;
