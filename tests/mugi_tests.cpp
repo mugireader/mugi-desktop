@@ -4,6 +4,8 @@
 int run_core(int, char **);
 int run_matroska(int, char **);
 int run_dictionary(int, char **);
+int run_session(int, char **);
+int run_app(int, char **);
 int run_popup(int, char **);
 
 int main(int argc, char **argv) {
@@ -14,5 +16,7 @@ int main(int argc, char **argv) {
     rc |= run_matroska(argc, argv);
     rc |= run_popup(argc, argv);
     rc |= run_dictionary(argc, argv);
+    rc |= run_session(argc, argv);
+    rc |= run_app(argc, argv);
     return rc;
 }
