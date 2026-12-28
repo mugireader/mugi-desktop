@@ -1,0 +1,22 @@
+#!/bin/sh
+# Builds the hoshidicts submodule and its dependencies as static libraries into
+# build/hoshidicts (ADR-0004). qmake links the archives; this is the only CMake use.
+set -eu
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+SRC="$ROOT/third_party/hoshidicts"
+OUT="$ROOT/build/hoshidicts"
+
+if [ ! -f "$SRC/CMakeLists.txt" ]; then
+    echo "third_party/hoshidicts is empty: run 'git submodule update --init --recursive'" >&2
+    exit 1
+fi
+if [ -f "$OUT/.built" ] && [ "$OUT/.built" -nt "$SRC/CMakeLists.txt" ]; then
+    exit 0
+fi
+
+# -fPIC so the archives also link into position-independent executables.
+cmake -S "$SRC" -B "$OUT" -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+    -DHOSHIDICTS_CLI=OFF -DHOSHIDICTS_BENCHMARK=OFF -Wno-dev >/dev/null
+cmake --build "$OUT" --parallel "$(nproc)"
+touch "$OUT/.built"
