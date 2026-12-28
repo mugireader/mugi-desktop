@@ -4,6 +4,9 @@
 #include "fakeplayer.h"
 #include "session.h"
 
+static const QString ZH = "ext:Show.E01.zh.srt";
+static const QString EN = "ext:Show.E01.en.srt";
+
 // cues.mkv: embedded jpn track with cues at 2-4, 6-8, 10-12 s; cues.zh.srt / cues.en.srt next to it.
 class SessionTests : public QObject {
     Q_OBJECT
@@ -183,6 +186,147 @@ private slots:
         QCOMPARE(e.session.profile(), QString("zh"));
         e.session.setProfileOverride("ja");
         QCOMPARE(e.session.profile(), QString("ja"));
+    }
+    // ---- spec 002: timing target ----
+    void fr16_target_defaults_to_the_bottom_line() {
+        QTemporaryDir d; Env e(d.path());
+        e.session.open(video); e.session.waitForIndexing();
+        e.session.setScanned(ZH); e.session.setSecond(EN);
+        QCOMPARE(e.session.timingTarget(), QString("scanned"));
+        QCOMPARE(e.session.timingKey(), QString(ZH));
+    }
+    void fr17_toggle_switches_between_bottom_and_top_with_a_toast() {
+        QTemporaryDir d; Env e(d.path());
+        e.session.open(video); e.session.waitForIndexing();
+        e.session.setScanned(ZH); e.session.setSecond(EN);
+        e.session.nudgeTrack(EN, 1200);
+        e.session.toggleTimingTarget();
+        QCOMPARE(e.session.timingTarget(), QString("second"));
+        QCOMPARE(e.session.timingKey(), QString(EN));
+        QCOMPARE(e.session.timingTrackName(), QString("English"));
+        QCOMPARE(e.session.toast(), QString::fromUtf8("Timing: top line \u00b7 English \u00b7 +1.200 s"));
+        e.session.toggleTimingTarget();
+        QCOMPARE(e.session.timingTarget(), QString("scanned"));
+        QVERIFY(e.session.toast().startsWith("Timing: bottom line"));
+    }
+    void fr17_toggle_without_a_second_line_stays_on_the_bottom_and_says_so() {
+        QTemporaryDir d; Env e(d.path());
+        e.session.open(video); e.session.waitForIndexing();
+        e.session.setScanned(ZH); e.session.setSecond(QString());
+        e.session.toggleTimingTarget();
+        QCOMPARE(e.session.timingTarget(), QString("scanned"));
+        QCOMPARE(e.session.toast(), QString("No top line to adjust"));
+    }
+    void fr18_nudge_changes_only_the_targeted_track() {
+        QTemporaryDir d; Env e(d.path());
+        e.session.open(video); e.session.waitForIndexing();
+        e.session.setScanned(ZH); e.session.setSecond(EN);
+        e.session.nudge(-100);
+        QCOMPARE(e.session.offsetFor(ZH), -100);
+        QCOMPARE(e.session.offsetFor(EN), 0);
+        e.session.toggleTimingTarget();
+        e.session.nudge(300); e.session.nudge(-100);
+        QCOMPARE(e.session.offsetFor(EN), 200);
+        QCOMPARE(e.session.offsetFor(ZH), -100);
+        QCOMPARE(e.session.offsetLabel(), QString::fromUtf8("+0.200 s"));
+        QCOMPARE(e.session.toast(), QString::fromUtf8("Top line delay +0.200 s"));
+        e.session.toggleTimingTarget();
+        e.session.nudge(-200);
+        QCOMPARE(e.session.toast(), QString::fromUtf8("Bottom line delay \u22120.300 s"));
+    }
+    void fr18_align_on_the_top_line_uses_the_top_tracks_offset_and_index() {
+        QTemporaryDir d; Env e(d.path());
+        e.session.open(video); e.session.waitForIndexing();
+        e.session.setScanned(ZH); e.session.setSecond(EN);
+        e.session.nudgeTrack(EN, -2000);          // top cues now show at 0-2, 4-6, 8-10 s
+        e.player.setTime(5.0);
+        e.session.toggleTimingTarget();
+        e.session.alignToNext();                  // next top cue after 5 s (shown time) starts at 10 s file time
+        QCOMPARE(e.session.offsetFor(EN), -5000);
+        QCOMPARE(e.session.offsetFor(ZH), 0);
+        e.session.alignToPrevious();              // previous top cue before the shown time
+        QCOMPARE(e.session.offsetFor(ZH), 0);
+        QVERIFY(e.session.offsetFor(EN) != -5000);
+    }
+    void fr18_cue_navigation_stays_on_the_bottom_line() {
+        QTemporaryDir d; Env e(d.path());
+        e.session.open(video); e.session.waitForIndexing();
+        e.session.setScanned(ZH); e.session.setSecond(EN);
+        e.session.nudgeTrack(EN, 5000);
+        e.session.toggleTimingTarget();
+        e.player.setTime(3.0);
+        e.session.nextCue();
+        QCOMPARE(e.player.seeks.last(), 6.020);
+    }
+    void fr19_swap_keeps_the_targeted_track() {
+        QTemporaryDir d; Env e(d.path());
+        e.session.open(video); e.session.waitForIndexing();
+        e.session.setScanned(ZH); e.session.setSecond(EN);
+        e.session.toggleTimingTarget();           // EN, on top
+        e.session.swapLines();                    // EN is now at the bottom
+        QCOMPARE(e.session.scannedKey(), QString(EN));
+        QCOMPARE(e.session.timingKey(), QString(EN));
+        QCOMPARE(e.session.timingTarget(), QString("scanned"));
+        e.session.nudge(100);
+        QCOMPARE(e.session.offsetFor(EN), 100);
+        QCOMPARE(e.session.offsetFor(ZH), 0);
+    }
+    void fr19_turning_the_targeted_track_off_falls_back_to_the_bottom() {
+        QTemporaryDir d; Env e(d.path());
+        e.session.open(video); e.session.waitForIndexing();
+        e.session.setScanned(ZH); e.session.setSecond(EN);
+        e.session.toggleTimingTarget();
+        e.session.setSecond(QString());
+        QCOMPARE(e.session.timingTarget(), QString("scanned"));
+        QCOMPARE(e.session.timingKey(), QString(ZH));
+        e.session.setSecond(EN);                  // coming back does not re-target it
+        QCOMPARE(e.session.timingTarget(), QString("scanned"));
+    }
+    void fr19_replacing_the_targeted_track_falls_back_to_the_bottom() {
+        QTemporaryDir d; Env e(d.path());
+        e.session.open(video); e.session.waitForIndexing();
+        e.session.setScanned(ZH); e.session.setSecond(EN);
+        e.session.toggleTimingTarget();
+        e.session.setSecond("emb:3:jpn");
+        QCOMPARE(e.session.timingTarget(), QString("scanned"));
+        QCOMPARE(e.session.timingKey(), QString(ZH));
+    }
+    void fr19_a_new_file_targets_the_bottom_line() {
+        QTemporaryDir d; Env e(d.path());
+        e.session.open(video); e.session.waitForIndexing();
+        e.session.setScanned(ZH); e.session.setSecond(EN);
+        e.session.toggleTimingTarget();
+        QCOMPARE(e.session.timingTarget(), QString("second"));
+        e.session.open(video); e.session.waitForIndexing();
+        QCOMPARE(e.session.timingTarget(), QString("scanned"));
+    }
+    void fr20_set_target_by_role() {
+        QTemporaryDir d; Env e(d.path());
+        e.session.open(video); e.session.waitForIndexing();
+        e.session.setScanned(ZH); e.session.setSecond(EN);
+        e.session.setTimingTarget("second");
+        QCOMPARE(e.session.timingKey(), QString(EN));
+        e.session.setTimingTarget("scanned");
+        QCOMPARE(e.session.timingKey(), QString(ZH));
+        e.session.setSecond(QString());
+        e.session.setTimingTarget("second");      // no top line: ignored
+        QCOMPARE(e.session.timingTarget(), QString("scanned"));
+    }
+    void fr23_nudge_track_adjusts_any_track_and_both_offsets_persist() {
+        QTemporaryDir d;
+        {
+            Env e(d.path());
+            e.session.open(video); e.session.waitForIndexing();
+            e.session.setScanned(ZH); e.session.setSecond(EN);
+            e.session.nudgeTrack(EN, 100); e.session.nudgeTrack(EN, 100);
+            e.session.nudgeTrack(ZH, -100);
+            QCOMPARE(e.session.timingTarget(), QString("scanned"));   // panel buttons do not move the target
+            e.session.commit();
+        }
+        Env again(d.path());
+        again.session.open(video); again.session.waitForIndexing();
+        QCOMPARE(again.session.offsetFor(EN), 200);
+        QCOMPARE(again.session.offsetFor(ZH), -100);
     }
 };
 

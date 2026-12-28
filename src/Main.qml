@@ -40,6 +40,14 @@ ApplicationWindow {
 
     function openDialog(purpose, directory) { filePicker.open(purpose, directory) }
     function toggleFullscreen() { fullscreen = !fullscreen }
+    // A tap on a subtitle line targets it (FR-20) instead of pausing; `p` is in stage coordinates.
+    function onCue(p) {
+        for (const c of [topCue, bottomCue]) {
+            const q = c.mapFromItem(stage, p.x, p.y)
+            if (c.visible && q.x >= 0 && q.y >= 0 && q.x <= c.width && q.y <= c.height) return true
+        }
+        return false
+    }
     function togglePanel(which) { panel = panel === which ? "" : which }
 
     Connections {
@@ -65,6 +73,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Shift+Right"; context: Qt.ApplicationShortcut; onActivated: session.alignToNext() }
     Shortcut { sequence: "z"; context: Qt.ApplicationShortcut; onActivated: session.nudge(-100) }
     Shortcut { sequence: "Shift+Z"; context: Qt.ApplicationShortcut; onActivated: session.nudge(100) }
+    Shortcut { sequence: "Tab"; context: Qt.ApplicationShortcut; onActivated: session.toggleTimingTarget() }
     Shortcut { sequence: "j"; context: Qt.ApplicationShortcut; onActivated: session.cycleTrack(1) }
     Shortcut { sequence: "Shift+J"; context: Qt.ApplicationShortcut; onActivated: session.cycleTrack(-1) }
     Shortcut { sequence: "Ctrl+T"; context: Qt.ApplicationShortcut; onActivated: session.swapLines() }
@@ -120,8 +129,8 @@ ApplicationWindow {
         }
         TapHandler {
             acceptedButtons: Qt.LeftButton
-            onTapped: if (session.videoPath !== "") session.togglePause()
-            onDoubleTapped: win.toggleFullscreen()
+            onTapped: (point, button) => { if (session.videoPath !== "" && !win.onCue(point.position)) session.togglePause() }
+            onDoubleTapped: (point, button) => { if (!win.onCue(point.position)) win.toggleFullscreen() }
         }
         DropArea {
             anchors.fill: parent

@@ -27,7 +27,7 @@ Session::Session(PlayerBackend *player, Dictionaries *dicts, Settings *settings,
     });
     m_toastTimer.setSingleShot(true);
     m_toastTimer.setInterval(1800);
-    connect(&m_toastTimer, &QTimer::timeout, this, [this] { m_toast.clear(); emit toastChanged(); });
+    connect(&m_toastTimer, &QTimer::timeout, this, [this] { m_toast.clear(); m_timingFlash = false; emit toastChanged(); });
     m_saveTimer.setInterval(5000);
     connect(&m_saveTimer, &QTimer::timeout, this, &Session::commit);
     m_saveTimer.start();
@@ -147,6 +147,7 @@ void Session::openFile(const QString &path) {
     m_tracks.clear();
     m_scannedKey.clear();
     m_secondKey.clear();
+    m_timingKey.clear();
     m_scannedText.clear();
     m_secondText.clear();
     m_embeddedWatcher.cancel();
@@ -165,6 +166,7 @@ void Session::openFile(const QString &path) {
     emit tracksChanged();
     emit textsChanged();
     emit offsetChanged();
+    emit timingChanged();
     emit errorChanged();
 }
 
@@ -263,19 +265,24 @@ void Session::autoSelect() {
     if (!track(second) || second == scanned) second.clear();
     m_scannedKey = scanned;
     m_secondKey = second;
+    if (m_timingKey != m_scannedKey && m_timingKey != m_secondKey) m_timingKey.clear();
     updateTexts();
     emit offsetChanged();
+    emit timingChanged();
 }
 
 void Session::setSelection(QString scanned, QString second) {
     m_scannedKey = scanned;
     m_secondKey = second == scanned ? QString() : second;
+    // FR-19: the target follows its track between lines and falls back when that track is gone.
+    if (m_timingKey != m_scannedKey && m_timingKey != m_secondKey) m_timingKey.clear();
     m_hasTracksChoice = true;
     m_userChose = true;
     clearPopup();
     updateTexts();
     emit tracksChanged();
     emit offsetChanged();
+    emit timingChanged();
     commit();
 }
 
@@ -342,42 +349,93 @@ void Session::previousCue() {
 }
 
 void Session::alignToNext() {
-    const SubTrack *t = scannedTrack();
+    const QString key = timingKey();
+    const SubTrack *t = track(key);
     if (!t) return;
     const qint64 now = playbackMs();
-    if (const auto c = t->index.next(now - offsetFor(m_scannedKey))) {
-        m_offsets[m_scannedKey] = SubTiming::alignTo(c->startMs, now);
+    if (const auto c = t->index.next(now - offsetFor(key))) {
+        m_offsets[key] = SubTiming::alignTo(c->startMs, now);
         flashOffset();
     }
 }
 
 void Session::alignToPrevious() {
-    const SubTrack *t = scannedTrack();
+    const QString key = timingKey();
+    const SubTrack *t = track(key);
     if (!t) return;
     const qint64 now = playbackMs();
-    if (const auto c = t->index.previous(now - offsetFor(m_scannedKey))) {
-        m_offsets[m_scannedKey] = SubTiming::alignTo(c->startMs, now);
+    if (const auto c = t->index.previous(now - offsetFor(key))) {
+        m_offsets[key] = SubTiming::alignTo(c->startMs, now);
         flashOffset();
     }
 }
 
 void Session::nudge(int ms) {
-    if (!scannedTrack()) return;
-    m_offsets[m_scannedKey] = offsetFor(m_scannedKey) + ms;
+    const QString key = timingKey();
+    if (!track(key)) return;
+    m_offsets[key] = offsetFor(key) + ms;
     flashOffset();
+}
+
+// FR-23: the panel buttons adjust any track without moving the target.
+void Session::nudgeTrack(const QString &key, int ms) {
+    if (!track(key)) return;
+    m_offsets[key] = offsetFor(key) + ms;
+    updateTexts();
+    emit offsetChanged();
+    emit tracksChanged();
+    commit();
 }
 
 void Session::flashOffset() {
     updateTexts();
     emit offsetChanged();
     emit tracksChanged();
-    showToast(tr("Subtitle delay %1").arg(offsetLabel()));
+    showTimingToast(tr("%1 delay %2").arg(lineName(), offsetLabel()));
     commit();
 }
 
-QString Session::offsetLabel() const { return SubTiming::label(offsetFor(m_scannedKey)); }
+QString Session::timingKey() const {
+    if (!m_timingKey.isEmpty() && (m_timingKey == m_scannedKey || m_timingKey == m_secondKey)) return m_timingKey;
+    return m_scannedKey;
+}
+
+QString Session::timingTrackName() const {
+    const SubTrack *t = track(timingKey());
+    return t ? t->label : QString();
+}
+
+// FR-17, FR-20
+void Session::setTimingTarget(const QString &role) {
+    if (role == "second" && m_secondKey.isEmpty()) return;
+    const QString key = role == "second" ? m_secondKey : m_scannedKey;
+    const bool changed = timingKey() != key;
+    m_timingKey = key;
+    if (changed) emit timingChanged();
+    emit offsetChanged();
+    const QString which = timingTarget() == "second" ? tr("top line") : tr("bottom line");
+    showTimingToast(tr("Timing: %1 \u00b7 %2 \u00b7 %3").arg(which, timingTrackName(), offsetLabel()));
+}
+
+void Session::toggleTimingTarget() {
+    if (m_secondKey.isEmpty()) {
+        m_timingKey.clear();
+        showToast(tr("No top line to adjust"));
+        return;
+    }
+    setTimingTarget(timingTarget() == "second" ? "scanned" : "second");
+}
+
+void Session::showTimingToast(const QString &text) {
+    showToast(text);
+    m_timingFlash = true;
+    emit toastChanged();
+}
+
+QString Session::offsetLabel() const { return SubTiming::label(offsetFor(timingKey())); }
 
 void Session::showToast(const QString &text) {
+    m_timingFlash = false;
     m_toast = text;
     emit toastChanged();
     m_toastTimer.start();
