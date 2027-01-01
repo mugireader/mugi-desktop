@@ -21,6 +21,7 @@ Each feature lives in `docs/specs/NNN-short-name/` and moves through three files
 | # | Feature | Status |
 | --- | --- | --- |
 | 001 | [Player with subtitle scanning (desktop)](001-player-and-scanning/requirements.md) | requirements, [design](001-player-and-scanning/design.md) and [plan](001-player-and-scanning/plan.md) approved by delegation 2026-12-27 |
-| 002 | Word navigation with `b`/`n` (Zhongwen style) | planned, see `../roadmap.md` |
+| 002 | [Timing target](002-timing-target/requirements.md) | built; requirements, [design](002-timing-target/design.md) and [plan](002-timing-target/plan.md) approved by delegation 2026-12-28 |
+| 003 | Word navigation with `b`/`n` (Zhongwen style) | planned, see `../roadmap.md` |
 
 Dropped or deferred items are recorded with a date in the changelog of the spec that owns them.
