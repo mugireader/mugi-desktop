@@ -12,7 +12,7 @@ State on 2026-12-28. Read `CLAUDE.md` first, then this file. Spec 001 (`docs/spe
 | Session | `session.*` | Tracks, auto-selection, cue navigation, offsets, scan, memory (`library.*`) |
 | UI | `src/*.qml` | Main window, cue lines with hover (`CueText.qml`), popup (`PopupCard.qml`), panels, shortcuts overlay |
 | Omarchy and portals | `theme.*`, `translator.*`, `portalfilepicker.*` | All optional with fallbacks (ADR-0006) |
-| Packaging | `pkgbuild/`, `bin/install` | Arch package built and inspected; not installed by the agent (sudo needs a password) |
+| Packaging | `pkgbuild/`, `bin/install` | Arch package built and inspected; `mugi 0.1.0-1` installed on the owner's machine 2026-12-28 |
 
 ## Build and test
 
@@ -41,10 +41,10 @@ Real runs (offscreen, software scene graph, libmpv decoding in software): `tools
 
 1. **OpenGL path.** `MpvVideo` was run twice on the owner's Wayland session (a short window with `--screenshot`, about 10 s each): it renders the video, subtitles and popup, and mpv loaded the `vaapi` hwdec driver on the Intel GPU. Not measured: dropped frames on a 1080p HEVC episode with VAAPI, and `Settings > Decoding with:` on a real episode. Do that by hand (NFR, ADR-0002).
 2. **Portal file chooser** was not exercised against a running portal (`PortalFilePicker`); the Qt Quick Dialogs fallback is wired but also untested interactively.
-3. **Package installed?** Not installed. Run `sudo pacman -U pkgbuild/mugi-0.1.0-1-x86_64.pkg.tar.zst`.
+3. ~~Package installed?~~ Done: `mugi 0.1.0-1` was installed on 2026-12-28.
 4. Debian/Ubuntu and Fedora build lines in the README are not verified.
 5. Hover with held modifier keys is tested in the harness with synthetic events (Shift, Ctrl, Alt); on a real compositor, Alt+hover may be grabbed by the window manager (Hyprland uses Super, so it should be fine).
 6. Only the Matroska container is read for embedded subtitles; MP4 `mov_text` is not supported.
 7. Spanish is the only translation besides English (`src/i18n/es.json`).
-8. W-01: `b`/`n` word navigation, the next spec (`docs/roadmap.md`).
+8. W-01: `b`/`n` word navigation, the next spec (003) (`docs/roadmap.md`).
 9. Branch workflow: v1 went straight to `main` by delegation; use branches and PRs from now on (`CONTRIBUTING.md`).
