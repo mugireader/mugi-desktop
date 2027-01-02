@@ -30,6 +30,7 @@ Real runs (offscreen, software scene graph, libmpv decoding in software): `tools
 ## Gotchas
 
 - Timing target (spec 002): `Session::m_timingKey` is a track key; `timingKey()` falls back to the scanned key when that track is no longer on either line. Cue navigation and scanning never use it. In `CueText.qml` the geometry `TextEdit` is `enabled: false` so it does not swallow the click meant for the cue's `TapHandler`; `Main.qml` skips the pause tap when the tap lands on a cue.
+- Dolby Vision profile 5 (ADR-0007): `MpvPlayer::prepareVideo()` runs in mpv's `on_preloaded` hook. To test the fallback, run with `VK_DRIVER_FILES=/none`. There is no fixture: check by hand with a real file.
 - libmpv needs `setlocale(LC_NUMERIC, "C")` (done in `main.cpp`) and a render context before the first `loadfile` (`MpvPlayer` waits for it).
 - Qt `Text` has no `positionToRectangle`; `CueText.qml` overlays a transparent `TextEdit` for geometry. Keep both in sync (no `lineHeight`).
 - A `QQuickPaintedItem` drew nothing on the software scene graph; `MpvVideoSw` is a texture node.

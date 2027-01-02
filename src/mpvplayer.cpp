@@ -19,7 +19,15 @@ QString MpvPlayer::hwdecOption(const QString &mode) {
     return "vaapi,auto-safe";  // "auto": the owner's vaapi first, then whatever mpv considers safe
 }
 
-MpvPlayer::MpvPlayer(const QString &hwdec, QObject *parent) : PlayerBackend(parent) {
+bool MpvPlayer::needsDolbyVision(const QVariantList &tracks) {
+    for (const QVariant &v : tracks) {
+        const QVariantMap t = v.toMap();
+        if (t["type"].toString() == "video" && t["dolby-vision-profile"].toInt() == 5) return true;
+    }
+    return false;
+}
+
+MpvPlayer::MpvPlayer(const QString &hwdec, QObject *parent) : PlayerBackend(parent), m_hwdecMode(hwdec) {
     m_mpv = mpv_create();
     if (!m_mpv) { qWarning() << "mpv_create failed"; return; }
     auto opt = [&](const char *k, const char *v) { mpv_set_option_string(m_mpv, k, v); };
@@ -50,6 +58,8 @@ MpvPlayer::MpvPlayer(const QString &hwdec, QObject *parent) : PlayerBackend(pare
     mpv_observe_property(m_mpv, 6, "track-list", MPV_FORMAT_NONE);
     mpv_observe_property(m_mpv, 7, "hwdec-current", MPV_FORMAT_STRING);
     mpv_observe_property(m_mpv, 8, "aid", MPV_FORMAT_NONE);
+    mpv_observe_property(m_mpv, 9, "vid", MPV_FORMAT_STRING);
+    mpv_hook_add(m_mpv, 0, "on_preloaded", 0);
     mpv_set_wakeup_callback(m_mpv, wakeup, this);
 }
 
@@ -86,6 +96,7 @@ void MpvPlayer::load(const QString &path, double startSeconds) {
 }
 
 void MpvPlayer::startLoad(const QString &path, double startSeconds) {
+    m_path = path;
     setLoaded(false);
     setPosition(0);
     if (startSeconds > 1) {
@@ -98,7 +109,7 @@ void MpvPlayer::startLoad(const QString &path, double startSeconds) {
     command({"loadfile", path, "replace"});
 }
 
-void MpvPlayer::stop() { command({"stop"}); }
+void MpvPlayer::stop() { m_dolbyVision = false; command({"stop"}); }
 
 void MpvPlayer::setPaused(bool paused) {
     if (!m_mpv) return;
@@ -128,36 +139,64 @@ void MpvPlayer::setAudioTrack(int id) {
 }
 
 void MpvPlayer::setHardwareDecoding(const QString &mode) {
-    if (m_mpv) mpv_set_property_string(m_mpv, "hwdec", hwdecOption(mode).toUtf8().constData());
+    m_hwdecMode = mode;
+    if (m_mpv && !m_dolbyVision) mpv_set_property_string(m_mpv, "hwdec", hwdecOption(mode).toUtf8().constData());
+}
+
+// ADR-0007: profile 5 goes through libplacebo's filter, which applies the Dolby Vision metadata and gives
+// BT.709. It reads frames from system memory, so those files decode in software.
+void MpvPlayer::prepareVideo() {
+    static const char *filter = "libplacebo=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv:format=yuv420p";
+    const bool needed = needsDolbyVision(trackList());
+    m_dolbyVision = needed && !m_dolbyVisionUnavailable && mpv_set_property_string(m_mpv, "vf", filter) >= 0;
+    if (!m_dolbyVision) mpv_set_property_string(m_mpv, "vf", "");
+    mpv_set_property_string(m_mpv, "hwdec", m_dolbyVision ? "no" : hwdecOption(m_hwdecMode).toUtf8().constData());
+    if (needed && !m_dolbyVision)
+        emit notice(tr("Dolby Vision colors are not available on this system, so they will look wrong."));
+}
+
+// When the filter cannot start (no Vulkan), mpv drops the video track. Wrong colors beat no picture.
+void MpvPlayer::dolbyVisionFailed() {
+    m_dolbyVision = false;
+    m_dolbyVisionUnavailable = true;
+    startLoad(m_path, qMax(m_startAt, position()));
+}
+
+QVariantList MpvPlayer::trackList() const {
+    mpv_node node;
+    QVariantList out;
+    if (mpv_get_property(m_mpv, "track-list", MPV_FORMAT_NODE, &node) < 0) return out;
+    if (node.format == MPV_FORMAT_NODE_ARRAY) {
+        for (int i = 0; i < node.u.list->num; ++i) {
+            const mpv_node &t = node.u.list->values[i];
+            if (t.format != MPV_FORMAT_NODE_MAP) continue;
+            QVariantMap m;
+            for (int k = 0; k < t.u.list->num; ++k) {
+                const char *key = t.u.list->keys[k];
+                const mpv_node &v = t.u.list->values[k];
+                if (v.format == MPV_FORMAT_STRING) m[key] = QString::fromUtf8(v.u.string);
+                else if (v.format == MPV_FORMAT_INT64) m[key] = qint64(v.u.int64);
+                else if (v.format == MPV_FORMAT_FLAG) m[key] = bool(v.u.flag);
+            }
+            out << m;
+        }
+    }
+    mpv_free_node_contents(&node);
+    return out;
 }
 
 void MpvPlayer::updateAudioTracks() {
-    mpv_node node;
     QVariantList out;
     int current = 0;
-    if (mpv_get_property(m_mpv, "track-list", MPV_FORMAT_NODE, &node) == 0) {
-        if (node.format == MPV_FORMAT_NODE_ARRAY) {
-            for (int i = 0; i < node.u.list->num; ++i) {
-                const mpv_node &t = node.u.list->values[i];
-                if (t.format != MPV_FORMAT_NODE_MAP) continue;
-                QVariantMap m;
-                for (int k = 0; k < t.u.list->num; ++k) {
-                    const char *key = t.u.list->keys[k];
-                    const mpv_node &v = t.u.list->values[k];
-                    if (v.format == MPV_FORMAT_STRING) m[key] = QString::fromUtf8(v.u.string);
-                    else if (v.format == MPV_FORMAT_INT64) m[key] = qint64(v.u.int64);
-                    else if (v.format == MPV_FORMAT_FLAG) m[key] = bool(v.u.flag);
-                }
-                if (m["type"].toString() != "audio") continue;
-                QString label = m["title"].toString();
-                const QString lang = m["lang"].toString();
-                if (label.isEmpty()) label = lang.isEmpty() ? tr("Audio %1").arg(m["id"].toInt()) : lang;
-                else if (!lang.isEmpty()) label += " (" + lang + ")";
-                if (m["selected"].toBool()) current = m["id"].toInt();
-                out << QVariantMap{{"id", m["id"]}, {"label", label}};
-            }
-        }
-        mpv_free_node_contents(&node);
+    for (const QVariant &track : trackList()) {
+        const QVariantMap m = track.toMap();
+        if (m["type"].toString() != "audio") continue;
+        QString label = m["title"].toString();
+        const QString lang = m["lang"].toString();
+        if (label.isEmpty()) label = lang.isEmpty() ? tr("Audio %1").arg(m["id"].toInt()) : lang;
+        else if (!lang.isEmpty()) label += " (" + lang + ")";
+        if (m["selected"].toBool()) current = m["id"].toInt();
+        out << QVariantMap{{"id", m["id"]}, {"label", label}};
     }
     setAudioTracks(out, current);
 }
@@ -178,14 +217,22 @@ void MpvPlayer::processEvents() {
             else if (name == "track-list" || name == "aid") updateAudioTracks();
             else if (name == "hwdec-current" && p->format == MPV_FORMAT_STRING)
                 setHwdecState(QString::fromUtf8(*static_cast<char **>(p->data)));
+            else if (name == "vid" && p->format == MPV_FORMAT_STRING && m_dolbyVision && loaded()
+                     && qstrcmp(*static_cast<char **>(p->data), "no") == 0)
+                dolbyVisionFailed();
             break;
         }
+        case MPV_EVENT_HOOK:
+            prepareVideo();
+            mpv_hook_continue(m_mpv, static_cast<mpv_event_hook *>(e->data)->id);
+            break;
         case MPV_EVENT_FILE_LOADED:
             setLoaded(true);
             emit fileLoaded();
             break;
         case MPV_EVENT_END_FILE: {
             auto *ef = static_cast<mpv_event_end_file *>(e->data);
+            if (ef->reason == MPV_END_FILE_REASON_ERROR && m_dolbyVision) { dolbyVisionFailed(); break; }
             if (ef->reason == MPV_END_FILE_REASON_EOF) emit endReached();
             else if (ef->reason == MPV_END_FILE_REASON_ERROR)
                 emit errorOccurred(tr("mpv could not play this file: %1").arg(QString::fromUtf8(mpv_error_string(ef->error))));

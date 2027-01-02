@@ -187,6 +187,11 @@ private slots:
         e.session.setProfileOverride("ja");
         QCOMPARE(e.session.profile(), QString("ja"));
     }
+    void fr02_player_notice_is_shown_as_a_toast() {
+        QTemporaryDir d; Env e(d.path());
+        emit e.player.notice("colors are off");
+        QCOMPARE(e.session.toast(), QString("colors are off"));
+    }
     // ---- spec 002: timing target ----
     void fr16_target_defaults_to_the_bottom_line() {
         QTemporaryDir d; Env e(d.path());
