@@ -27,16 +27,25 @@ public:
     // The first file waits for it: with vo=libmpv a file opened earlier fails with "No render context set".
     void attachRenderContext(mpv_render_context *ctx);
     static QString hwdecOption(const QString &mode);
+    // True when a video track is Dolby Vision profile 5, whose colors mpv's render API cannot show by
+    // itself (ADR-0007). `tracks` is mpv's track-list.
+    static bool needsDolbyVision(const QVariantList &tracks);
 
 private slots:
     void processEvents();
 
 private:
     void command(const QStringList &args);
+    QVariantList trackList() const;
     void updateAudioTracks();
+    void prepareVideo();          // runs in mpv's on_preloaded hook: tracks are known, decoding has not started
+    void dolbyVisionFailed();
     mpv_handle *m_mpv = nullptr;
     mpv_render_context *m_render = nullptr;
     double m_startAt = 0;
-    QString m_pendingPath;
+    QString m_pendingPath, m_path;
+    QString m_hwdecMode;
+    bool m_dolbyVision = false;             // the conversion filter is on for this file
+    bool m_dolbyVisionUnavailable = false;  // it failed once (no libplacebo or Vulkan): do not try again
     void startLoad(const QString &path, double startSeconds);
 };

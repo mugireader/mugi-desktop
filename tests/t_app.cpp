@@ -2,6 +2,7 @@
 #include <QTemporaryDir>
 
 #include "library.h"
+#include "mpvplayer.h"
 #include "settings.h"
 #include "theme.h"
 #include "translator.h"
@@ -15,6 +16,15 @@ class AppTests : public QObject {
         f.write(data);
     }
 private slots:
+    // Dolby Vision profile 5 has no SDR/HDR10 base layer: unprocessed it plays green and purple (ADR-0007).
+    void fr02_only_dolby_vision_profile_5_needs_conversion() {
+        const QVariantMap audio{{"type", "audio"}}, plain{{"type", "video"}};
+        const QVariantMap p5{{"type", "video"}, {"dolby-vision-profile", 5}}, p8{{"type", "video"}, {"dolby-vision-profile", 8}};
+        QVERIFY(MpvPlayer::needsDolbyVision({audio, p5}));
+        QVERIFY(!MpvPlayer::needsDolbyVision({p8, audio}));
+        QVERIFY(!MpvPlayer::needsDolbyVision({plain, audio}));
+        QVERIFY(!MpvPlayer::needsDolbyVision({}));
+    }
     void fr13_theme_falls_back_to_the_mugi_accent_without_omarchy() {
         QTemporaryDir dir;
         Theme theme(dir.path() + "/none");

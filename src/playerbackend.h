@@ -52,6 +52,7 @@ signals:
     void fileLoaded();
     void endReached();
     void errorOccurred(const QString &message);
+    void notice(const QString &message);   // the file still plays, but the user should know something
 
 protected:
     void setPosition(double v) { if (v != m_position) { m_position = v; emit positionChanged(); } }

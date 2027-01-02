@@ -19,6 +19,7 @@ Session::Session(PlayerBackend *player, Dictionaries *dicts, Settings *settings,
     connect(m_player, &PlayerBackend::endReached, this, [this] {
         if (m_playIndex + 1 < m_playlist.size()) nextFile();
     });
+    connect(m_player, &PlayerBackend::notice, this, &Session::showToast);
     connect(m_player, &PlayerBackend::errorOccurred, this, [this](const QString &e) { m_error = e; emit errorChanged(); });
     connect(m_player, &PlayerBackend::fileLoaded, this, [this] {
         // A resume point close to the end would start the credits again: start over instead.
